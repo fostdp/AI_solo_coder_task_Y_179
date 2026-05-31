@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>汽车制动器热衰退模拟器</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🔧 汽车制动器热衰退模拟 v2.0</h1>
+    <p class="subtitle">热力耦合框架 · 涂层模型 · 摩擦生热 · 热传导 · 温度场</p>
+  </header>
+
+  <div class="main-layout">
+    <div class="left-panel">
+      <div class="canvas-container">
+        <canvas id="brakeCanvas" width="560" height="480"></canvas>
+        <div class="canvas-overlay">
+          <div class="badge">制动盘温度场热力图</div>
+        </div>
+        <div class="warning-badge" id="warningBadge">
+          <span class="warning-indicator" id="warningIndicator"></span>
+          <span class="warning-text" id="warningText">正常</span>
+        </div>
+      </div>
+
+      <div class="warning-panel" id="warningPanel">
+        <div class="warning-header">
+          <h3>⚠️ 衰退预警</h3>
+          <span class="warning-level" id="warningLevel">正常</span>
+        </div>
+        <div class="warning-metrics">
+          <div class="wm-item">
+            <span class="wm-label">最高温度</span>
+            <span class="wm-value" id="wmMaxTemp">25.0</span>
+            <span class="wm-unit">°C</span>
+          </div>
+          <div class="wm-item">
+            <span class="wm-label">摩擦衰减</span>
+            <span class="wm-value" id="wmFade">0.0</span>
+            <span class="wm-unit">%</span>
+          </div>
+          <div class="wm-item">
+            <span class="wm-label">温度梯度</span>
+            <span class="wm-value" id="wmGradient">0.0</span>
+            <span class="wm-unit">°C/mm</span>
+          </div>
+        </div>
+        <div class="warning-list" id="warningList"></div>
+      </div>
+
+      <div class="status-grid">
+        <div class="status-card">
+          <span class="label">当前速度</span>
+          <span class="value" id="currentSpeed">0.0</span>
+          <span class="unit">m/s</span>
+        </div>
+        <div class="status-card">
+          <span class="label">平均温度</span>
+          <span class="value" id="avgTemp">25.0</span>
+          <span class="unit">°C</span>
+        </div>
+        <div class="status-card">
+          <span class="label">最高温度</span>
+          <span class="value" id="maxTemp">25.0</span>
+          <span class="unit">°C</span>
+        </div>
+        <div class="status-card">
+          <span class="label">摩擦系数</span>
+          <span class="value" id="frictionCoeff">0.40</span>
+          <span class="unit">μ</span>
+        </div>
+        <div class="status-card">
+          <span class="label">制动力矩</span>
+          <span class="value" id="brakeTorque">0.0</span>
+          <span class="unit">N·m</span>
+        </div>
+        <div class="status-card">
+          <span class="label">运行时间</span>
+          <span class="value" id="elapsedTime">0.0</span>
+          <span class="unit">s</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-panel">
+      <div class="control-panel">
+        <h2>🎛️ 控制面板</h2>
+
+        <div class="control-group">
+          <label>制动压力 <span class="value-inline" id="pressureVal">5.0</span> MPa</label>
+          <input type="range" id="pressureSlider" min="0" max="20" step="0.1" value="5.0">
+        </div>
+
+        <div class="control-group">
+          <label>初速度 <span class="value-inline" id="speedVal">30.0</span> m/s</label>
+          <input type="range" id="speedSlider" min="0" max="100" step="1" value="30.0">
+        </div>
+
+        <div class="param-section">
+          <h3>⚙️ 制动盘参数</h3>
+          <div class="param-grid">
+            <div class="param-item">
+              <label>盘半径 (m)</label>
+              <input type="number" id="discRadius" value="0.15" step="0.01" min="0.05">
+            </div>
+            <div class="param-item">
+              <label>盘厚度 (m)</label>
+              <input type="number" id="discThickness" value="0.02" step="0.005" min="0.005">
+            </div>
+            <div class="param-item">
+              <label>盘质量 (kg)</label>
+              <input type="number" id="discMass" value="5.0" step="0.1" min="0.5">
+            </div>
+            <div class="param-item">
+              <label>比热容 (J/kg·K)</label>
+              <input type="number" id="specificHeat" value="500" step="10" min="100">
+            </div>
+            <div class="param-item">
+              <label>导热系数 (W/m·K)</label>
+              <input type="number" id="thermalCond" value="50" step="5" min="1">
+            </div>
+            <div class="param-item">
+              <label>摩擦片面积 (m²)</label>
+              <input type="number" id="padArea" value="0.006" step="0.001" min="0.001">
+            </div>
+            <div class="param-item">
+              <label>初始摩擦系数 μ₀</label>
+              <input type="number" id="mu0" value="0.4" step="0.01" min="0.05">
+            </div>
+            <div class="param-item">
+              <label>热衰退系数 α</label>
+              <input type="number" id="fadeCoeff" value="0.003" step="0.0001" min="0">
+            </div>
+          </div>
+        </div>
+
+        <div class="param-section">
+          <h3>🎨 涂层参数</h3>
+          <div class="param-grid">
+            <div class="param-item">
+              <label>涂层类型</label>
+              <select id="coatingType">
+                <option value="none">无涂层（铸铁）</option>
+                <option value="paint">黑色高温漆</option>
+                <option value="ceramic">陶瓷涂层</option>
+                <option value="carbon">碳纤维增强碳</option>
+                <option value="custom">自定义</option>
+              </select>
+            </div>
+            <div class="param-item">
+              <label>发射率 ε</label>
+              <input type="number" id="coatingEmissivity" value="0.8" step="0.01" min="0" max="1">
+            </div>
+            <div class="param-item">
+              <label>涂层摩擦增益</label>
+              <input type="number" id="coatingFriction" value="0.0" step="0.01" min="0">
+            </div>
+            <div class="param-item">
+              <label>涂层厚度 (m)</label>
+              <input type="number" id="coatingThickness" value="0.0" step="0.00001" min="0">
+            </div>
+            <div class="param-item">
+              <label>涂层热阻 (K·m²/W)</label>
+              <input type="number" id="coatingResistance" value="0.0" step="0.001" min="0">
+            </div>
+            <div class="param-item">
+              <label>磨损深度 (μm)</label>
+              <input type="number" id="coatingWear" value="0" step="0.1" disabled>
+            </div>
+            <div class="param-item">
+              <label>涂层退化因子</label>
+              <input type="number" id="coatingDegradation" value="1.00" step="0.01" disabled>
+            </div>
+          </div>
+        </div>
+
+        <div class="button-group">
+          <button id="startBtn" class="btn btn-primary">▶ 开始制动</button>
+          <button id="stopBtn" class="btn btn-danger">■ 停止</button>
+          <button id="resetBtn" class="btn btn-secondary">↺ 重置</button>
+          <button id="saveBtn" class="btn btn-success">💾 保存参数</button>
+        </div>
+      </div>
+
+      <div class="history-panel">
+        <h2>📊 温度快照历史</h2>
+        <div class="history-header">
+          <select id="paramSelect">
+            <option value="">加载参数集...</option>
+          </select>
+          <button id="loadSnapshotsBtn" class="btn btn-small">加载</button>
+          <button id="deleteSnapshotsBtn" class="btn btn-small btn-danger">清空</button>
+        </div>
+        <div class="chart-container">
+          <canvas id="historyChart" width="380" height="200"></canvas>
+        </div>
+        <div class="snapshot-list" id="snapshotList"></div>
+      </div>
+
+      <div class="life-panel" id="lifePanel">
+        <h2>🔧 制动寿命评估</h2>
+        <div class="life-header">
+          <div class="life-score-display">
+            <div class="life-ring" id="lifeRing">
+              <span class="life-percent" id="lifePercent">100%</span>
+            </div>
+          </div>
+          <div class="life-summary">
+            <div class="life-health" id="lifeHealth">优秀</div>
+            <div class="life-cycles">剩余制动: <span id="lifeCycles">50000</span> 次</div>
+          </div>
+        </div>
+        <div class="life-breakdown">
+          <div class="life-bar-item">
+            <span class="lb-label">温度影响</span>
+            <div class="lb-bar"><div class="lb-fill lb-temp" id="lbTemp" style="width: 0%"></div></div>
+            <span class="lb-value" id="lbTempVal">0%</span>
+          </div>
+          <div class="life-bar-item">
+            <span class="lb-label">磨损影响</span>
+            <div class="lb-bar"><div class="lb-fill lb-wear" id="lbWear" style="width: 0%"></div></div>
+            <span class="lb-value" id="lbWearVal">0%</span>
+          </div>
+          <div class="life-bar-item">
+            <span class="lb-label">退化影响</span>
+            <div class="lb-bar"><div class="lb-fill lb-deg" id="lbDeg" style="width: 0%"></div></div>
+            <span class="lb-value" id="lbDegVal">0%</span>
+          </div>
+        </div>
+        <div class="life-risks" id="lifeRisks"></div>
+      </div>
+
+      <div class="comparison-panel" id="comparisonPanel">
+        <h2>📈 制动性能对比</h2>
+        <div class="comparison-controls">
+          <select id="compareSelect1" class="compare-select"></select>
+          <span class="compare-vs">vs</span>
+          <select id="compareSelect2" class="compare-select"></select>
+          <button id="compareBtn" class="btn btn-small btn-primary">对比</button>
+        </div>
+        <div class="comparison-chart-container">
+          <canvas id="comparisonChart" width="380" height="180"></canvas>
+        </div>
+        <div class="comparison-metrics" id="comparisonMetrics"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>简化摩擦生热模型: Q = μ·P·v·A &nbsp;|&nbsp; 热传导: 径向节点差分 &nbsp;|&nbsp; 热辐射: Stefan-Boltzmann &nbsp;|&nbsp; 热衰退: μ = μ₀·e^(-α·ΔT)</p>
+  </footer>
+</div>
+<script src="js/thermal_model.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
